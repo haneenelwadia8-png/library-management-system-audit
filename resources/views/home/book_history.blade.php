@@ -112,21 +112,25 @@
               </tr>
             </thead>
             <tbody>
-              @forelse($data as $data)
+              @forelse($data as $borrow)
               <tr>
-                <td>{{ $data->book->title ?? '-' }}</td>
-                <td>{{ $data->book->auther_name ?? '-' }}</td>
-                <td>{{ $data->status }}</td>
+                <td>{{ $borrow->book->title ?? '-' }}</td>
+                <td>{{ $borrow->book->auther_name ?? '-' }}</td>
+                <td>{{ $borrow->status }}</td>
                 <td>
-                  @if($data->book && $data->book->book_img)
-                    <img class="img_book" src="{{ asset('book/'.$data->book->book_img) }}" alt="Book Image">
+                  @if($borrow->book && $borrow->book->book_img)
+                    <img class="img_book" src="{{ asset('book/'.$borrow->book->book_img) }}" alt="Book Image">
                   @else
                     <span>No image</span>
                   @endif
                 </td>
                 <td>
-                  @if($data->status == 'Applied')
-                    <a href="{{url('cancel_req', $data->id)}}" class="btn btn-warning">Cancel</a>
+                  @if($borrow->status == 'Applied')
+                    <form action="{{ url('cancel_req', $borrow->id) }}" method="POST" class="d-inline">
+                      @csrf
+                      @method('DELETE')
+                      <button type="submit" class="btn btn-warning">Cancel</button>
+                    </form>
                   @else
                     <span>Not Allowed</span>
                   @endif
@@ -139,6 +143,9 @@
               @endforelse
             </tbody>
           </table>
+          <div class="d-flex justify-content-center mt-3">
+            {{ $data->links('pagination::bootstrap-5') }}
+          </div>
         </div>
 
       </div>

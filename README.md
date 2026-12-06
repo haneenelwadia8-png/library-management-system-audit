@@ -1,224 +1,153 @@
-<p align="center">
-  <a href="https://laravel.com" target="_blank">
-    <img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo">
-  </a>
-</p>
+# Assignment 4 — AI-Powered Laravel Project Auditing
 
-<h2 align="center">📚 Library Management System</h2>
+| Course detail | Value |
+|---|---|
+| Student | Haneen Majdi Salem Al-Wadia |
+| Student ID | 220221284 |
+| Course | Web Development 3 |
+| Instructor | Mohammad Al-Agha |
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Laravel-10-red" />
-  <img src="https://img.shields.io/badge/PHP-8.1+-blue" />
-  <img src="https://img.shields.io/github/license/pangeran-droid/Library-System" />
-  <img src="https://img.shields.io/github/contributors/pangeran-droid/Library-System" />
-  <img src="https://img.shields.io/github/stars/pangeran-droid/Library-System?style=social" />
-</p>
+## Project overview and attribution
 
-<p align="center">
-  A web-based library management system built with <strong>Laravel 10</strong>, <strong>Jetstream</strong>, and <strong>Livewire</strong>.
-  <br>
-  <strong>Easily and securely manage book collections, borrowing transactions, categories, and user management.</strong>
-</p>
+This assignment audits and improves an existing Laravel library management application. The original project is maintained at [pangeran-droid/library-management-system](https://github.com/pangeran-droid/library-management-system). This submission preserves the original project attribution and license; it does not claim authorship of the upstream application.
 
----
+The application supports book and category management, user accounts and roles, book borrowing and returns, catalog search, an administrator dashboard, and QR-code/PDF functionality. Assignment 4 documents read-only audits and six focused fixes covering borrow-request cancellation, inventory/state consistency, state-changing routes, N+1 queries, pagination/counts, and category validation.
 
-## ✨ Features
+## Technologies and system requirements
 
-✅ User Authentication & Management (Jetstream + Roles)  
-✅ Book & Category CRUD Operations  
-✅ Book Borrowing & Return System  
-✅ Book Stock Validation & Notifications  
-✅ Search & Category Filtering  
-✅ Complete Admin Dashboard  
-✅ Responsive & Modern UI  
-✅ QR Code Book Identification  
-
----
-
-## 🛠️ Technologies Used
-
-| Technology | Version |
-|------------|---------|
+| Technology | Project requirement / use |
+|---|---|
+| PHP | `^8.1` per `composer.json`; final verification used PHP 8.4.27 |
 | Laravel | 10.x |
-| PHP | 8.1+ |
-| Livewire | Jetstream Stack |
-| TailwindCSS | Jetstream Default |
-| Bootstrap | (For Home UI) |
-| MySQL/MariaDB | Latest |
-| DOMPDF | Latest |
-| Endroid/QRCode | Latest |
+| Jetstream / Livewire | Jetstream 4.x, Livewire 3.x |
+| Frontend | Vite, Tailwind CSS, Bootstrap-based application views |
+| Database | MySQL/MariaDB for local application use; SQLite `:memory:` for tests |
+| Other packages | DomPDF, Endroid QR Code, Laravel Sanctum |
+| Build tools | Composer, Node.js, npm |
 
----
+PHP needs the extensions required by the installed Composer packages and the selected database driver. This environment verified PDO, `pdo_mysql`, `pdo_sqlite`, SQLite, OpenSSL, mbstring, tokenizer, XML/DOM, fileinfo, and ctype. GD may be needed for image/QR rendering features, depending on the selected QR writer.
 
-## ⚠️ Prerequisites
+## Local installation and configuration
 
-Make sure the following software is installed on your machine:
+1. Install PHP 8.1 or later, Composer, Node.js/npm, Git, and a local MySQL/MariaDB server. Make sure the required PHP extensions are enabled.
+2. Clone the original repository and install dependencies:
 
-| Software | Download |
-|----------|----------|
-| PHP 8.1+ | https://www.php.net/downloads.php |
-| Composer | https://getcomposer.org/download/ |
-| Node.js & npm | https://nodejs.org/en/download/ |
-| Git | https://git-scm.com/downloads |
-| MySQL/MariaDB | Included with XAMPP/Laragon |
+   ```powershell
+   git clone https://github.com/pangeran-droid/library-management-system.git
+   Set-Location library-management-system
+   composer install
+   npm ci
+   ```
 
----
+3. Create a local environment file:
 
-## 📚 Learning Resources
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-- [YouTube Playlist – Laravel Library Management System Project Tutorial](https://www.youtube.com/playlist?list=PLm8sgxwSZoffQAcAEHAlfyuWGs7U9ZJin)
+   On Bash, use `cp .env.example .env`. Generate an application key:
 
-> The main reference for this project comes from the YouTube tutorial series. Special thanks to the content creator for sharing their knowledge.
+   ```powershell
+   php artisan key:generate
+   ```
 
----
+4. Create a **local development** database, for example `library_system`, then update the database values in `.env` with credentials for your local database:
 
-## 🚀 Installation & Setup
+   ```dotenv
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=library_system
+   DB_USERNAME=your_local_user
+   DB_PASSWORD=your_local_password
+   ```
 
-Follow the steps below in order.
+   Replace the example values with your own local configuration. Do not commit `.env` or use production credentials in a development environment. Set `APP_DEBUG=false` outside local development.
 
-### 1️⃣ Clone the Repository
+5. Apply migrations and, if appropriate for a disposable local database, seed sample data:
 
-Open your terminal (CMD, PowerShell, or Git Bash) and run:
+   ```powershell
+   php artisan migrate --seed
+   ```
 
-```bash
-git clone https://github.com/pangeran-droid/library-management-system.git
-cd library-management-system
+   Review `database/seeders/DatabaseSeeder.php` before seeding: it creates demo accounts using hard-coded credentials. Do not use those accounts or the seeder as production credentials/data.
+
+6. Build frontend assets and start the application:
+
+   ```powershell
+   npm run build
+   php artisan serve
+   ```
+
+   For frontend development with Vite, run `npm run dev` in a separate terminal. The development server is normally available at `http://127.0.0.1:8000`.
+
+## Assignment 4 fixes and measured results
+
+| Fix | Summary |
+|---|---|
+| 1. Borrow-request cancellation | Requires authentication, checks request ownership and `Applied` status, uses a DELETE route, and handles unavailable records safely. |
+| 2. Borrow/inventory consistency | Uses transactions and row locks, validates allowed status transitions and stock, and prevents repeat inventory changes. |
+| 3. State-changing routes | Replaces the specified state-changing GET routes with POST, PATCH, or DELETE and updates forms with CSRF fields and method overrides. |
+| 4. N+1 queries | Eager-loads category, user, and book relationships used by admin lists and borrow history. |
+| 5. Pagination and counts | Uses database counts for dashboard totals and paginates the relevant book, category, borrow, history, and user listings while retaining filters. |
+| 6. Category validation | Validates category creation and updates as required strings of no more than 255 characters, persists only validated values, and displays form errors. |
+
+### Regression-test results
+
+The original PHPUnit baseline had 32 tests: 22 passed, 3 failed, 7 skipped, and 0 errored (44 assertions; 28.207 seconds; 56 MB peak memory). The final complete suite had 83 tests: 73 passed, **3 failed**, **7 skipped**, and 0 errored (339 assertions; 13.562 seconds; 66 MB peak memory).
+
+**All 51 new regression tests passed** together (295 assertions; 9.897 seconds; 64 MB peak memory). These cover the six fixes. The full suite's three failures are the same baseline failures: a login redirect expectation mismatch, the starter homepage test querying an unmigrated in-memory database, and a registration test omitting `phone` and `address`. The same seven tests remain skipped. See [IMPROVEMENTS.md](docs/IMPROVEMENTS.md) for failure details and the exact commands.
+
+### Measured improvements
+
+- In the three-row relationship-query fixture, the pre-eager-loading counts were 4 SELECTs for the admin book list, 7 for borrow requests, and 4 for borrow history (15 total). Eager loading alone reduced these to 2/3/2 (7 total). After pagination, the current counts are 3/4/3 (10 total), including one paginator count query per page. These are SQLite test measurements, not MySQL benchmarks.
+- Dashboard count queries no longer hydrate the 22 seeded users and 21 books solely to count them; the measured User/Book model hydration for the dashboard fell from 43 models to zero, with the same four total SELECTs in that measurement.
+- Pagination bounded measured examples: the admin user search page 2 loaded 5 users instead of 20; the home index loaded 12 books and 12 categories instead of 21 books and 20 categories. Other before/after record, query, timing, and memory observations are recorded in [IMPROVEMENTS.md](docs/IMPROVEMENTS.md).
+- Response-time and memory figures are single in-process test observations and varied across runs; no stable latency improvement is claimed. The complete QR PDF intentionally still loads all books. SQLite measurements do not establish production or MySQL performance.
+
+## Running tests safely
+
+`phpunit.xml` forces `APP_ENV=testing`, SQLite `:memory:`, an empty `DATABASE_URL`, SQLite foreign-key enforcement, and a separate Laravel config-cache path. Run PHPUnit **with this configuration**:
+
+```powershell
+C:\php84\php.exe vendor\phpunit\phpunit\phpunit --configuration phpunit.xml
 ```
 
-### 2️⃣ Install Laravel Dependencies (PHP)
+If PHP is installed elsewhere, substitute that PHP executable. Do not use PHPUnit's `--no-configuration` option or override the forced database settings. Before running tests, verify the effective connection is SQLite `:memory:` and does not resolve to `library_system`; abort if isolation cannot be confirmed. Migrations and test data then exist only in the disposable in-memory database and disappear when the test process ends.
 
-```bash
-composer install
-```
+## Installed AI audit skills
 
-> ⚠️ If Composer is not recognized, make sure it has been installed correctly.
+The following existing skills were installed and used for the Assignment 4 audits:
 
-### 3️⃣ Install Frontend Dependencies (Node.js)
+| Skill | Original source |
+|---|---|
+| Laravel Security Audit | [sickn33/agentic-awesome-skills — laravel-security-audit](https://github.com/sickn33/agentic-awesome-skills/tree/main/plugins/agentic-awesome-skills-claude/skills/laravel-security-audit) |
+| Performance Engineer | [sickn33/agentic-awesome-skills — performance-engineer](https://github.com/sickn33/agentic-awesome-skills/tree/main/skills/performance-engineer) |
+| Database Optimizer | [sickn33/agentic-awesome-skills — database-optimizer](https://github.com/sickn33/agentic-awesome-skills/tree/main/skills/database-optimizer) |
+| Code Reviewer | [sickn33/agentic-awesome-skills — code-reviewer](https://github.com/sickn33/agentic-awesome-skills/tree/main/skills/code-reviewer) |
+| Test Automator | [sickn33/agentic-awesome-skills — test-automator](https://github.com/sickn33/agentic-awesome-skills/tree/main/skills/test-automator) |
 
-Install the frontend dependencies and build the assets:
+## Audit and improvement reports
 
-```bash
-npm install
-npm run build
-```
+- [Security audit](docs/SECURITY_REPORT.md)
+- [Performance audit](docs/PERFORMANCE_REPORT.md)
+- [Database audit](docs/DATABASE_REPORT.md)
+- [Code review and architecture audit](docs/CODE_REVIEW_REPORT.md)
+- [Testing and QA audit](docs/TESTING_REPORT.md)
+- [Validation and critical-thinking report](docs/VALIDATION_REPORT.md)
+- [Test environment, baselines, fixes, and final verification](docs/IMPROVEMENTS.md)
 
-> ⚠️ If npm is not recognized, make sure Node.js has been installed.
+## Remaining issues and verification limitations
 
-### 4️⃣ Copy the Environment File
+- The complete PHPUnit suite retains three baseline failures and seven skipped tests, as detailed above.
+- The saved dependency audit snapshots report advisories, including a critical Laravel TokenGuard advisory and high npm/Guzzle advisories. These snapshots were not refreshed against external registries, and application reachability was not established.
+- Public image uploads retain client-provided filenames. Whether uploaded content can execute depends on deployment web-server configuration, which was not tested.
+- QR generation remains repeated for book lists/details and the full PDF export; leading-wildcard book search may scan more rows as the catalog grows. Production performance and query plans were not measured.
+- The borrow migration has a misspelled delete-action method; inventory remains a nullable string and borrow status is not constrained by the schema. The deployed schema and indexes were not inspected.
+- Borrow-request creation still performs an active-request check followed by insertion; duplicate requests under concurrent submissions were not tested.
+- Registration still lacks server-side validation for `phone` and `address`. MySQL concurrency behavior, live CSRF rejection, and upload-format behavior were not verified.
+- No production database, external service, or load test was used. No fixes beyond the six scoped Assignment 4 changes are applied here.
 
-```bash
-cp .env.example .env
-```
+## Original project license and attribution
 
-### 5️⃣ Generate the Application Key
-
-```bash
-php artisan key:generate
-```
-
-### 6️⃣ Configure the Database
-
-Update your `.env` file:
-
-```env
-DB_DATABASE=library_system
-DB_USERNAME=root
-DB_PASSWORD=
-```
-
-### 7️⃣ Run Database Migration
-
-```bash
-php artisan migrate
-php artisan db:seed
-```
-
-### 8️⃣ Start the Development Server
-
-After everything is configured, start the Laravel development server:
-
-```bash
-php artisan serve
-```
-
-The application will be available at:
-
-```
-http://127.0.0.1:8000
-```
-
-Open the URL in your browser to access the application.
-
----
-
-## 🔐 Default Login Credentials
-
-### Admin Account
-
-```text
-Email: admin@gmail.com
-Password: password
-```
-
-### User Account
-
-```text
-Email: user@gmail.com
-Password: password
-```
-
----
-
-## 👁️ Preview
-
-| Home | Login |
-|------|-------|
-| <img src="public/preview/home.png" width="400"> | <img src="public/preview/login.png" width="400"> |
-
-| Register | Dashboard |
-|-----------|-----------|
-| <img src="public/preview/register.png" width="400"> | <img src="public/preview/dashboard.png" width="400"> |
-
----
-
-## 📄 License
-
-This project is open-source and available under the MIT License.
-
-See the **LICENSE** file for more details.
-
----
-
-## 👥 Contributors
-
-<!--
-<p align="center">
-  <a href="https://github.com/pangeran-droid/Library-System/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=pangeran-droid/Library-System" />
-  </a>
-</p>
--->
-
-<p align="center">
-  <a href="https://github.com/pangeran-droid">
-    <img src="https://github.com/pangeran-droid.png" width="65" />
-  </a>
-  <a href="https://github.com/DitaSupriyadi18">
-    <img src="https://github.com/DitaSupriyadi18.png" width="65" />
-  </a>
-  <a href="https://github.com/Cahyo661">
-    <img src="https://github.com/Cahyo661.png" width="65" />
-  </a>
-  <a href="https://github.com/mrifqizidan7">
-    <img src="https://github.com/mrifqizidan7.png" width="65" />
-  </a>
-  <a href="https://github.com/iim028">
-    <img src="https://github.com/iim028.png" width="65" />
-  </a>
-  <a href="https://github.com/fathullohalfathir">
-    <img src="https://github.com/fathullohalfathir.png" width="65" />
-  </a>
-  <a href="https://github.com/Adil8566">
-    <img src="https://github.com/Adil8566.png" width="65" />
-  </a>
-</p>
+The upstream repository is [pangeran-droid/library-management-system](https://github.com/pangeran-droid/library-management-system). Its [LICENSE](LICENSE) identifies the project as MIT-licensed and credits **pangeran-droid, 2025**. Preserve this attribution and license notice in redistributed copies. The original project also credits contributors through its [GitHub contributors page](https://github.com/pangeran-droid/library-management-system/graphs/contributors).

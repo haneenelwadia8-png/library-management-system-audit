@@ -69,7 +69,10 @@
                 @csrf
                 <div class="form-group mb-2">
                   <label for="category" class="sr-only">Category Name</label>
-                  <input type="text" name="category" id="category" class="form-control" placeholder="Enter category name" required>
+                  <input type="text" name="category" id="category" class="form-control @error('category') is-invalid @enderror" placeholder="Enter category name" value="{{ old('category') }}" required>
+                  @error('category')
+                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                  @enderror
                 </div>
                 <button type="submit" class="btn btn-primary mb-2">Add</button>
               </form>
@@ -94,20 +97,27 @@
                   <tbody>
                     @foreach($data as $key => $item)
                       <tr>
-                        <td>{{ $key + 1 }}</td>
+                        <td>{{ $data->firstItem() + $key }}</td>
                         <td>{{ $item->cat_title }}</td>
                         <td>
                           <a class="btn btn-sm btn-info" href="{{ url('edit_category', $item->id) }}">
                             <i class="fa fa-pencil"></i> Edit
                           </a>
-                          <a onclick="confirmation(event)" class="btn btn-sm btn-danger" href="{{ url('cat_delete', $item->id) }}">
-                            <i class="fa fa-trash"></i> Delete
-                          </a>
+                          <form action="{{ url('cat_delete', $item->id) }}" method="POST" class="d-inline">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" onclick="confirmation(event)" class="btn btn-sm btn-danger">
+                              <i class="fa fa-trash"></i> Delete
+                            </button>
+                          </form>
                         </td>
                       </tr>
                     @endforeach
                   </tbody>
                 </table>
+              </div>
+              <div class="p-3 d-flex justify-content-center">
+                {{ $data->links('pagination::bootstrap-4') }}
               </div>
             </div>
           </div>
@@ -120,7 +130,7 @@
     <script>
       function confirmation(ev) {
         ev.preventDefault();
-        var urlToRedirect = ev.currentTarget.getAttribute('href');
+        var formToSubmit = ev.currentTarget.closest('form');
         swal({
           title: "Are you sure?",
           text: "This category will be permanently deleted!",
@@ -129,7 +139,7 @@
           dangerMode: true,
         }).then((willDelete) => {
           if (willDelete) {
-            window.location.href = urlToRedirect;
+            formToSubmit.submit();
           }
         });
       }

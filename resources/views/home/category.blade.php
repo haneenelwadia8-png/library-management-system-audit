@@ -11,20 +11,23 @@
               </div>
             </div>
 
-            @foreach($category as $category)
+            @foreach($category as $categoryItem)
             <div class="col-lg-2 col-sm-6">
               <div class="item text-center">
                 <div class="icon">
                   <img src="{{ asset('assets/images/icon-0' . (($loop->index % 6) + 1) . '.png') }}" alt="">
                 </div>
-                <h4>{{ $category->cat_title }}</h4>
+                <h4>{{ $categoryItem->cat_title }}</h4>
                 <div class="text-button">
-                  <a href="{{ url('cat_search', $category->id) }}">View Books</a>
+                  <a href="{{ url('cat_search', $categoryItem->id) }}">View Books</a>
                 </div>
               </div>
             </div>
             @endforeach
 
+            <div class="col-lg-12 d-flex justify-content-center mt-4">
+              {{ $category->links('pagination::bootstrap-5') }}
+            </div>
           </div>
         </div>
       </div>

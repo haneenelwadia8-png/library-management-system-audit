@@ -82,7 +82,10 @@
           <div class="">
             @auth
               @if($data->quantity > 0)
-                <a class="btn btn-primary" href="{{ url('borrow_books', $data->id) }}">Apply to Borrow</a>
+                <form action="{{ url('borrow_books', $data->id) }}" method="POST" class="d-inline">
+                  @csrf
+                  <button type="submit" class="btn btn-primary">Apply to Borrow</button>
+                </form>
               @else
                 <button class="btn btn-secondary" disabled>Out of Stock</button>
               @endif

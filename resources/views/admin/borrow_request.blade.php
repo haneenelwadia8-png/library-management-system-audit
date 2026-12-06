@@ -111,14 +111,29 @@
                     </td>
 
                     <td>
-                      <a href="{{ url('approved_book', $req->id) }}" class="btn btn-sm btn-warning">Approve</a>
-                      <a href="{{ url('returned_book', $req->id) }}" class="btn btn-sm btn-info">Returned</a>
-                      <a href="{{ url('rejected_book', $req->id) }}" class="btn btn-sm btn-danger">Reject</a>
+                      <form action="{{ url('approved_book', $req->id) }}" method="POST" class="d-inline">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="btn btn-sm btn-warning">Approve</button>
+                      </form>
+                      <form action="{{ url('returned_book', $req->id) }}" method="POST" class="d-inline">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="btn btn-sm btn-info">Returned</button>
+                      </form>
+                      <form action="{{ url('rejected_book', $req->id) }}" method="POST" class="d-inline">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="btn btn-sm btn-danger">Reject</button>
+                      </form>
                     </td>
                   </tr>
                   @endforeach
                 </tbody>
               </table>
+            </div>
+            <div class="d-flex justify-content-center mt-3">
+              {{ $data->links('pagination::bootstrap-4') }}
             </div>
           </div>
 

@@ -7,6 +7,7 @@ use App\Models\Book;
 use App\Models\Borrow;
 use App\Models\Category;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
 use Endroid\QrCode\Encoding\Encoding;
@@ -17,9 +18,9 @@ class HomeController extends Controller
 {
     public function index()
     {
-        $data = Book::all();
+        $data = Book::paginate(12, ['*'], 'books_page')->withQueryString();
         
-        $category = Category::all();
+        $category = Category::paginate(12, ['*'], 'categories_page')->withQueryString();
 
         $title = 'Home';
 
@@ -66,7 +67,10 @@ class HomeController extends Controller
     {
         if (Auth::check()) {
             $user_id = Auth::user()->id;
-            $data = Borrow::where('user_id', '=', $user_id)->get();
+            $data = Borrow::with('book')
+                ->where('user_id', '=', $user_id)
+                ->paginate(10, ['*'], 'history_page')
+                ->withQueryString();
 
             $title = 'My History';
             
@@ -78,18 +82,23 @@ class HomeController extends Controller
 
     public function cancel_req($id)
     {
-        $data = Borrow::find($id);
+        DB::transaction(function () use ($id) {
+            $data = Borrow::where('user_id', Auth::id())
+                ->where('status', 'Applied')
+                ->lockForUpdate()
+                ->findOrFail($id);
 
-        $data->delete();
+            $data->delete();
+        });
 
         return redirect()->back()->with('message', 'Book Borrow request canceled successfully');
     }
 
     public function explore()
     {
-        $category = Category::all();
+        $category = Category::paginate(12, ['*'], 'categories_page')->withQueryString();
 
-        $data = Book::all();
+        $data = Book::paginate(12, ['*'], 'books_page')->withQueryString();
 
         $title = 'Explore Books';
 
@@ -98,11 +107,14 @@ class HomeController extends Controller
 
     public function search(Request $request)
     {
-        $category = Category::all();
+        $category = Category::paginate(12, ['*'], 'categories_page')->withQueryString();
 
         $search = $request->search;
 
-        $data = Book::where('title', 'LIKE', '%'. $search. '%')->orWhere('auther_name', 'LIKE', '%'. $search. '%')->get();
+        $data = Book::where(function ($query) use ($search) {
+            $query->where('title', 'LIKE', '%'.$search.'%')
+                ->orWhere('auther_name', 'LIKE', '%'.$search.'%');
+        })->paginate(12, ['*'], 'books_page')->withQueryString();
 
         $title = 'Search';
 
@@ -111,9 +123,11 @@ class HomeController extends Controller
 
     public function cat_search($id)
     {
-        $category = Category::all();
+        $category = Category::paginate(12, ['*'], 'categories_page')->withQueryString();
 
-        $data = Book::where('category_id', $id)->get();
+        $data = Book::where('category_id', $id)
+            ->paginate(12, ['*'], 'books_page')
+            ->withQueryString();
 
         $title = 'Category Search';
 

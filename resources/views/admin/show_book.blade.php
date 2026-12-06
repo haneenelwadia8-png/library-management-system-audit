@@ -139,12 +139,19 @@
 
                       <td>
                         <a href="{{ url('edit_book', $b->id) }}" class="btn btn-info btn-sm">Edit</a>
-                        <a href="{{ url('book_delete', $b->id) }}" onclick="confirmation(event)" class="btn btn-danger btn-sm">Delete</a>
+                        <form action="{{ url('book_delete', $b->id) }}" method="POST" class="d-inline">
+                          @csrf
+                          @method('DELETE')
+                          <button type="submit" onclick="confirmation(event)" class="btn btn-danger btn-sm">Delete</button>
+                        </form>
                       </td>
                     </tr>
                   @endforeach
                 </tbody>
               </table>
+            </div>
+            <div class="d-flex justify-content-center mt-3">
+              {{ $book->links('pagination::bootstrap-4') }}
             </div>
           </div>
 
@@ -157,7 +164,7 @@
     <script>
       function confirmation(ev) {
         ev.preventDefault();
-        var urlToRedirect = ev.currentTarget.getAttribute('href');
+        var formToSubmit = ev.currentTarget.closest('form');
 
         swal({
           title: "Are you sure?",
@@ -168,7 +175,7 @@
         })
         .then((willDelete) => {
           if (willDelete) {
-            window.location.href = urlToRedirect;
+            formToSubmit.submit();
           }
         });
       }

@@ -119,7 +119,11 @@
                       <td>
                         @if($user->usertype != 'admin')
                           <a href="{{ url('edit_user', $user->id) }}" class="btn btn-info btn-sm">Edit</a>
-                          <a href="{{ url('delete_user', $user->id) }}" onclick="confirmation(event)" class="btn btn-danger btn-sm">Delete</a>
+                          <form action="{{ url('delete_user', $user->id) }}" method="POST" class="d-inline">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" onclick="confirmation(event)" class="btn btn-danger btn-sm">Delete</button>
+                          </form>
                         @else
                           <span class="text-muted">Admin</span>
                         @endif
@@ -133,6 +137,9 @@
                 </tbody>
               </table>
             </div>
+            <div class="d-flex justify-content-center mt-3">
+              {{ $data->links('pagination::bootstrap-4') }}
+            </div>
           </div>
 
         </div>
@@ -144,7 +151,7 @@
     <script>
       function confirmation(ev) {
         ev.preventDefault();
-        var urlToRedirect = ev.currentTarget.getAttribute('href');
+        var formToSubmit = ev.currentTarget.closest('form');
 
         swal({
           title: "Are you sure?",
@@ -155,7 +162,7 @@
         })
         .then((willDelete) => {
           if (willDelete) {
-            window.location.href = urlToRedirect;
+            formToSubmit.submit();
           }
         });
       }

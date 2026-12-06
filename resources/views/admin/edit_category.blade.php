@@ -67,8 +67,11 @@
 
                 <div class="mb-3">
                   <label for="cat_name">Category Name</label>
-                  <input type="text" name="cat_name" id="cat_name" class="form-control"
-                         value="{{ $data->cat_title }}" required>
+                  <input type="text" name="cat_name" id="cat_name" class="form-control @error('cat_name') is-invalid @enderror"
+                         value="{{ old('cat_name', $data->cat_title) }}" required>
+                  @error('cat_name')
+                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                  @enderror
                 </div>
 
                 <button type="submit" class="btn btn-primary">Save Changes</button>

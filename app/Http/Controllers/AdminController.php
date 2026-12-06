@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Book;
 use App\Models\Category;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use App\Models\Borrow;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
@@ -25,8 +26,8 @@ class AdminController extends Controller
             if($user_type == 'admin')
 
                 {
-                    $user = User::all()->count();
-                    $book = Book::all()->count();
+                    $user = User::count();
+                    $book = Book::count();
                     $borrow = Borrow::where('status', 'Approved')->count();
                     $returned = Borrow::where('status', 'Returned')->count();
 
@@ -38,9 +39,9 @@ class AdminController extends Controller
             else if($user_type == 'user')
 
                 {
-                    $data = Book::all();
+                    $data = Book::paginate(12, ['*'], 'books_page')->withQueryString();
 
-                    $category = Category::all();
+                    $category = Category::paginate(12, ['*'], 'categories_page')->withQueryString();
 
                     $title = 'Home';
 
@@ -57,7 +58,7 @@ class AdminController extends Controller
 
     public function category_page()
     {
-        $data = Category::all();
+        $data = Category::paginate(15, ['*'], 'categories_page')->withQueryString();
 
         $title = 'All Category';
 
@@ -66,9 +67,13 @@ class AdminController extends Controller
 
     public function add_category(Request $request)
     {
+        $validated = $request->validate([
+            'category' => 'required|string|max:255',
+        ]);
+
         $data = new Category;
 
-        $data->cat_title = $request->category;
+        $data->cat_title = $validated['category'];
 
         $data->save();
 
@@ -95,9 +100,13 @@ class AdminController extends Controller
 
     public function update_category(Request $request, $id)
     {
+        $validated = $request->validate([
+            'cat_name' => 'required|string|max:255',
+        ]);
+
         $data = Category::find($id);
 
-        $data->cat_title = $request->cat_name;
+        $data->cat_title = $validated['cat_name'];
 
         $data->save();
 
@@ -156,7 +165,9 @@ class AdminController extends Controller
 
     public function show_book()
     {
-        $book = Book::all();
+        $book = Book::with('category')
+            ->paginate(12, ['*'], 'books_page')
+            ->withQueryString();
 
         $writer = new PngWriter();
 
@@ -244,7 +255,9 @@ class AdminController extends Controller
 
     public function borrow_request()
     {
-        $data = Borrow::all();
+        $data = Borrow::with(['user', 'book'])
+            ->paginate(15, ['*'], 'borrow_requests_page')
+            ->withQueryString();
 
         $title = 'All Borrow Req';
 
@@ -253,71 +266,74 @@ class AdminController extends Controller
 
     public function approved_book($id)
     {
-        $data = Borrow::find($id);
+        DB::transaction(function () use ($id) {
+            $data = Borrow::query()->lockForUpdate()->findOrFail($id);
 
-        $status = $data->status;
+            abort_unless($data->status === 'Applied', 409, 'Borrow request cannot be approved from its current status.');
 
-        if ($status == 'Approved')
-        {
-            return redirect()->back();
-        }
-        else
-        {
+            $book = Book::query()->lockForUpdate()->findOrFail($data->book_id);
+            $quantity = filter_var($book->quantity, FILTER_VALIDATE_INT);
+
+            if ($quantity === false || $quantity <= 0) {
+                abort(409, 'Book is out of stock or has an invalid inventory quantity.');
+            }
+
+            $updated = Book::query()
+                ->whereKey($book->getKey())
+                ->where('quantity', $book->quantity)
+                ->decrement('quantity');
+
+            if ($updated !== 1) {
+                abort(409, 'Book inventory changed; retry the approval.');
+            }
+
             $data->status = 'Approved';
-    
             $data->save();
-    
-            $bookid = $data->book_id;
-    
-            $book = Book::find($bookid);
-    
-            $book_qty = $book->quantity - 1;
-    
-            $book->quantity = $book_qty;
-    
-            $book->save();
-    
-            return redirect()->back();
-        }
+        });
+
+        return redirect()->back();
     }
 
     public function returned_book($id)
     {
-        $data = Borrow::find($id);
+        DB::transaction(function () use ($id) {
+            $data = Borrow::query()->lockForUpdate()->findOrFail($id);
 
-        $status = $data->status;
+            abort_unless($data->status === 'Approved', 409, 'Only approved borrow requests can be returned.');
 
-        if ($status == 'Returned')
-        {
-            return redirect()->back();
-        }
-        else
-        {
+            $book = Book::query()->lockForUpdate()->findOrFail($data->book_id);
+            $quantity = filter_var($book->quantity, FILTER_VALIDATE_INT);
+
+            if ($quantity === false || $quantity < 0) {
+                abort(409, 'Book inventory quantity is invalid.');
+            }
+
+            $updated = Book::query()
+                ->whereKey($book->getKey())
+                ->where('quantity', $book->quantity)
+                ->increment('quantity');
+
+            if ($updated !== 1) {
+                abort(409, 'Book inventory changed; retry the return.');
+            }
+
             $data->status = 'Returned';
-    
             $data->save();
-    
-            $bookid = $data->book_id;
-    
-            $book = Book::find($bookid);
-    
-            $book_qty = $book->quantity + 1;
-    
-            $book->quantity = $book_qty;
-    
-            $book->save();
-    
-            return redirect()->back();
-        }
+        });
+
+        return redirect()->back();
     }
 
     public function rejected_book($id)
     {
-        $data = Borrow::find($id);
+        DB::transaction(function () use ($id) {
+            $data = Borrow::query()->lockForUpdate()->findOrFail($id);
 
-        $data->status = 'Rejected';
+            abort_unless($data->status === 'Applied', 409, 'Only applied borrow requests can be rejected.');
 
-        $data->save();
+            $data->status = 'Rejected';
+            $data->save();
+        });
 
         return redirect()->back();
     }
@@ -355,16 +371,17 @@ class AdminController extends Controller
     public function show_user(Request $request)
     {
         $search = $request->input('search');
+        $query = User::query();
 
         if ($search) {
-            $data = User::where('name', 'LIKE', "%$search%")
-                ->orWhere('email', 'LIKE', "%$search%")
-                ->orWhere('phone', 'LIKE', "%$search%")
-                ->get();
-        } else {
-            $data = User::all();
+            $query->where(function ($query) use ($search) {
+                $query->where('name', 'LIKE', "%$search%")
+                    ->orWhere('email', 'LIKE', "%$search%")
+                    ->orWhere('phone', 'LIKE', "%$search%");
+            });
         }
 
+        $data = $query->paginate(15, ['*'], 'users_page')->withQueryString();
         $title = 'All Users';
 
         return view('admin.show_user', compact('data', 'title'));
